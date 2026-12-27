@@ -9,7 +9,8 @@ Album covers and pixel art on a Bluetooth LED panel, from Home Assistant. For pa
 - Shows the cover of what's playing, and your own pictures and GIFs when nothing is
 - Goes dark when there is nothing to show, also after a power cut
 - Follows a light sensor, so it's never too bright at night, or off in a dark room
-- Keeps to on and off hours, from a schedule
+- Turns on when music starts, and back off when it stops
+- Keeps to on and off hours
 - Fades, slides or dissolves between pictures
 
 Tested on a 32x32 panel (ACT1026). Other sizes should work, but haven't been tried.

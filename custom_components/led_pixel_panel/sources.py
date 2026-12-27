@@ -62,6 +62,7 @@ class Pictures:
         self.mode = MODE_AUTO
         self._source: tuple | None = None  # what is shown, or being fetched
         self._by_hand = False
+        self._following = False  # music is on, also in a short gap between songs
         self._task: asyncio.Task | None = None
         self._timer: asyncio.TimerHandle | None = None
 
@@ -120,6 +121,9 @@ class Pictures:
     def _rest(self) -> None:
         """Nothing to follow: art, or nothing."""
         self._timer = None
+        if self._following:
+            self._following = False
+            self._panel.music_stopped()
         if self._source == ("art",):
             self._fetch(("art",), self._async_show_art())
         elif self._idle != IDLE_KEEP:
@@ -144,6 +148,9 @@ class Pictures:
                 break
         self._by_hand = False
         self._stop_timer()
+        if not self._following:
+            self._following = True
+            self._panel.music_started()
         self._panel.show(picture)
 
     async def _async_show_art(self) -> None:

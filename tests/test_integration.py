@@ -8,9 +8,11 @@ from homeassistant.core import State
 from homeassistant.exceptions import HomeAssistantError
 from PIL import Image
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, mock_restore_cache
 
-from custom_components.led_pixel_panel import panel as panel_module
+import custom_components.led_pixel_panel as integration
+from custom_components.led_pixel_panel import in_hours, panel as panel_module
 from custom_components.led_pixel_panel import auto_brightness, protocol, sources, transition
 from custom_components.led_pixel_panel.const import DOMAIN
 
@@ -259,12 +261,14 @@ async def test_from_a_gif_to_a_still_cover_and_back(hass, device, cover):
         assert device.drawing is (shown == "live")
 
 
-async def test_off_stays_off_and_brightness(hass, device, cover):
+async def test_off_during_music_stays_off_and_brightness(hass, device, cover):
     await setup(hass)
-    await hass.services.async_call("light", "turn_off", {"entity_id": "light.led_panel"}, blocking=True)
-    await until(lambda: device.on is False)
     cover[COVER] = png("red")
     hass.states.async_set(COVER, "1")
+    await until(lambda: device.on)
+    await hass.services.async_call("light", "turn_off", {"entity_id": "light.led_panel"}, blocking=True)
+    await until(lambda: device.on is False)
+    hass.states.async_set(COVER, "2")
     await asyncio.sleep(0.05)
     assert device.on is False
     await hass.services.async_call("light", "turn_on", {"entity_id": "light.led_panel", "brightness": 128}, blocking=True)
@@ -310,13 +314,16 @@ async def test_options_form_opens(hass, device, cover):
     given = {
         "sources": {"follow": [COVER], "idle": "keep"},
         "art": {"art": ART[:1], "art_minutes": 5, "art_brightness": 30},
-        "hours": {"on_when": SCHEDULE},
+        "hours": {"on_at": "07:00:00"},
         "brightness": {"light_sensor": LUX, "darkest": 60, "brightest": 50, "bright_lux": 100},
         "look": {"fit": "whole", "scaling": "pixel", "auto_contrast": True, "rotation": "180", "transition": "slide", "transition_seconds": 1, "animation": "still"},
     }
     wrong = await hass.config_entries.options.async_configure(form["flow_id"], given)
     assert wrong["errors"] == {"base": "darkest_above_brightest"}
     given["brightness"]["darkest"] = 0
+    wrong = await hass.config_entries.options.async_configure(form["flow_id"], given)
+    assert wrong["errors"] == {"base": "both_times"}
+    given["hours"]["off_at"] = "23:00:00"
     done = await hass.config_entries.options.async_configure(form["flow_id"], given)
     assert done["type"] == "create_entry" and entry.options["rotation"] == "180"
     await hass.async_block_till_done()
@@ -539,28 +546,63 @@ async def test_a_dark_room_is_not_remembered(hass, device, cover):
 
 
 async def test_on_and_off_hours(hass, device, cover):
-    hass.states.async_set(SCHEDULE, "off")
-    await setup(hass, on_when=SCHEDULE)
+    clock = {"now": dt_util.parse_time("06:00")}
+    with patch.object(integration, "_time_now", lambda: clock["now"]):
+        await setup(hass, on_at="07:00:00", off_at="23:30:00")
+        cover[COVER] = png("red")
+        hass.states.async_set(COVER, "1")
+        await until(lambda: device.on is False)
+        await at(hass, clock, 7, 0)
+        await until(lambda: device.on and device.content == ("live", RED))
+        await at(hass, clock, 23, 30)
+        await until(lambda: device.on is False)
+        await hass.services.async_call("light", "turn_on", {"entity_id": "light.led_panel"}, blocking=True)
+        await until(lambda: device.on)  # by hand, until the hours change
+        await at(hass, clock, 7, 0)
+        await hass.services.async_call("light", "turn_off", {"entity_id": "light.led_panel"}, blocking=True)
+        await until(lambda: device.on is False)
+        await at(hass, clock, 23, 30)
+        await at(hass, clock, 7, 0)
+        await asyncio.sleep(0.05)
+        assert device.on is False  # off by hand stays off
+
+
+async def at(hass, clock, hour, minute):
+    clock["now"] = dt_util.parse_time(f"{hour:02}:{minute:02}")
+    then = dt_util.now().replace(hour=hour, minute=minute, second=0, microsecond=0)
+    async_fire_time_changed(hass, dt_util.as_utc(then))
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(("now", "on", "off", "expected"), [
+    ("12:00", "07:00", "23:30", True), ("06:59", "07:00", "23:30", False), ("23:30", "07:00", "23:30", False),
+    ("00:30", "18:00", "01:00", True), ("01:00", "18:00", "01:00", False), ("17:00", "18:00", "01:00", False),
+    ("03:00", "07:00", "07:00", True),
+])
+def test_hours_also_across_midnight(now, on, off, expected):
+    assert in_hours(*(dt_util.parse_time(t) for t in (now, on, off))) is expected
+
+
+async def test_music_turns_an_off_panel_on_and_back_off(hass, device, cover):
+    mock_restore_cache(hass, [State("light.led_panel", "off")])
+    await setup(hass)
+    assert hass.states.get("light.led_panel").state == "off"
     cover[COVER] = png("red")
     hass.states.async_set(COVER, "1")
-    await until(lambda: device.on is False)
-    hass.states.async_set(SCHEDULE, "on")
     await until(lambda: device.on and device.content == ("live", RED))
-    hass.states.async_set(SCHEDULE, "off")
+    assert hass.states.get("light.led_panel").state == "on"
+    hass.states.async_set(COVER, "2", {"is_active": False})
     await until(lambda: device.on is False)
-    await hass.services.async_call("light", "turn_on", {"entity_id": "light.led_panel"}, blocking=True)
-    await until(lambda: device.on)  # by hand, until the hours change
-    hass.states.async_set(SCHEDULE, "on")
-    hass.states.async_set(SCHEDULE, "off")
-    await until(lambda: device.on is False)
-    hass.states.async_set(SCHEDULE, "unavailable")
+    assert hass.states.get("light.led_panel").state == "off"
+    # Off by hand while the music plays stays off for the rest of it.
+    hass.states.async_set(COVER, "3")
     await until(lambda: device.on)
     await hass.services.async_call("light", "turn_off", {"entity_id": "light.led_panel"}, blocking=True)
     await until(lambda: device.on is False)
-    hass.states.async_set(SCHEDULE, "off")
-    hass.states.async_set(SCHEDULE, "on")
-    await asyncio.sleep(0.05)
-    assert device.on is False  # off by hand stays off
+    cover[COVER] = png("lime")
+    hass.states.async_set(COVER, "4")
+    await asyncio.sleep(0.1)
+    assert device.on is False
 
 
 async def test_no_offset_without_a_sensor(hass, device, cover):

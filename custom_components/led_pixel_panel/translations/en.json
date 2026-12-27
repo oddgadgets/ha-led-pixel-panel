@@ -62,10 +62,11 @@
           "hours": {
             "name": "On and off hours",
             "data": {
-              "on_when": "Panel on only while this is on"
+              "on_at": "On at",
+              "off_at": "Off at"
             },
             "data_description": {
-              "on_when": "Optional, such as a schedule."
+              "off_at": "Empty: always on."
             }
           },
           "brightness": {
@@ -102,6 +103,7 @@
       }
     },
     "error": {
+      "both_times": "Set both times, or neither.",
       "darkest_above_brightest": "The brightness in the dark is higher than in a bright room."
     }
   },

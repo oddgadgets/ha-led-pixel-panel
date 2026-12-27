@@ -187,6 +187,7 @@ class Panel:
         self.on = True
         self._in_hours = True
         self._anyway = False  # turned on by hand outside its hours, which lasts until they change
+        self._woken = False  # turned on because music started, so off again when it stops
         self.brightness: int | None = None  # percent, 0 in a dark room, None until someone chooses one
         self.dimmed: int | None = None  # percent, for pictures that have their own brightness
         self.automatic = False  # then dimmed is a share of the brightness
@@ -217,7 +218,7 @@ class Panel:
     def set(self, *, on: bool | None = None, brightness: int | None = None, allowed: bool | None = None) -> None:
         if on is not None:
             self.on = on
-            self._anyway = False
+            self._anyway = self._woken = False
             self._was_used = True
         if brightness is not None:
             self.brightness = brightness
@@ -230,6 +231,19 @@ class Panel:
         """By hand, so also outside its hours."""
         self.set(on=True)
         self._anyway = not self._in_hours
+
+    @callback
+    def music_started(self) -> None:
+        """Lights up like a WLED matrix does, and goes back off when the music stops."""
+        if not self.on:
+            self.on = self._woken = True
+            self._changed()
+
+    @callback
+    def music_stopped(self) -> None:
+        if self._woken:
+            self.on = self._woken = False
+            self._changed()
 
     @callback
     def set_hours(self, now: bool) -> None:

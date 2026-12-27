@@ -10,13 +10,15 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.selector import BooleanSelector, EntitySelector, MediaSelector, NumberSelector, SelectSelector
+from homeassistant.helpers.selector import (
+    BooleanSelector, EntitySelector, MediaSelector, NumberSelector, SelectSelector, TimeSelector,
+)
 import voluptuous as vol
 
 from .const import (
     ANIMATION_LIVE, ANIMATION_STILL, ANIMATION_UPLOAD, CONF_ANIMATION, CONF_AUTO_CONTRAST, CONF_FIT, CONF_SCALING, CONF_FOLLOW, CONF_HEIGHT, CONF_IDLE,
     CONF_ART, CONF_ART_BRIGHTNESS, CONF_ART_MINUTES, CONF_ART_WHEN, CONF_BRIGHT_LUX, CONF_BRIGHTEST, CONF_DARKEST, CONF_LIGHT_SENSOR,
-    CONF_ON_WHEN, CONF_ROTATION, CONF_TRANSITION, CONF_TRANSITION_SECONDS, CONF_WIDTH, DEFAULTS, DOMAIN, IDLE_DARK, IDLE_KEEP, IDLE_PROGRAM,
+    CONF_OFF_AT, CONF_ON_AT, CONF_ROTATION, CONF_TRANSITION, CONF_TRANSITION_SECONDS, CONF_WIDTH, DEFAULTS, DOMAIN, IDLE_DARK, IDLE_KEEP, IDLE_PROGRAM,
 )
 from .panel import Link, PanelError
 from .picture import SCALINGS
@@ -46,7 +48,8 @@ GROUPS = {
         CONF_ART_BRIGHTNESS: _number(1, 100, "%"),
     },
     "hours": {
-        CONF_ON_WHEN: WHEN,
+        CONF_ON_AT: TimeSelector(),
+        CONF_OFF_AT: TimeSelector(),
     },
     "brightness": {
         CONF_LIGHT_SENSOR: EntitySelector({"domain": "sensor", "device_class": "illuminance"}),
@@ -66,7 +69,7 @@ GROUPS = {
 }
 OPEN = ("sources", "art")
 LISTS = (CONF_FOLLOW, CONF_ART)
-OPTIONAL = (*LISTS, CONF_ART_WHEN, CONF_ART_BRIGHTNESS, CONF_ON_WHEN, CONF_LIGHT_SENSOR)
+OPTIONAL = (*LISTS, CONF_ART_WHEN, CONF_ART_BRIGHTNESS, CONF_ON_AT, CONF_OFF_AT, CONF_LIGHT_SENSOR)
 
 
 class PanelFlow(ConfigFlow, domain=DOMAIN):
@@ -139,9 +142,12 @@ class PanelOptions(OptionsFlowWithReload):
             now = {key: [] for key in LISTS}
             for group in user_input.values():
                 now |= group
-            if now[CONF_DARKEST] <= now[CONF_BRIGHTEST]:
+            if now[CONF_DARKEST] > now[CONF_BRIGHTEST]:
+                errors["base"] = "darkest_above_brightest"
+            elif bool(now.get(CONF_ON_AT)) != bool(now.get(CONF_OFF_AT)):
+                errors["base"] = "both_times"
+            else:
                 return self.async_create_entry(data=now)
-            errors["base"] = "darkest_above_brightest"
         entities = er.async_entries_for_config_entry(er.async_get(self.hass), self.config_entry.entry_id)
         # A panel that follows its own preview would never be done.
         own = [e.entity_id for e in entities if e.domain == "image"]
