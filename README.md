@@ -17,7 +17,7 @@ Tested on a 32x32 panel (ACT1026). Other sizes should work, but haven't been tri
 
 ## Setup
 
-[![Add to Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vibribbonee&repository=ha-led-pixel-panel&category=integration)
+[![Add to Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=oddgadgets&repository=ha-led-pixel-panel&category=integration)
 
 1. Install it with the button above and restart Home Assistant.
 2. Disconnect the panel in the iPixel Color app. Only one thing can be connected to it.

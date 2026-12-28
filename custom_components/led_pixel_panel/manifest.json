@@ -5,13 +5,13 @@
   "bluetooth": [
     {"local_name": "LED_BLE_*", "connectable": true}
   ],
-  "codeowners": ["@vibribbonee"],
+  "codeowners": ["@oddgadgets"],
   "config_flow": true,
   "dependencies": ["bluetooth_adapters"],
-  "documentation": "https://github.com/vibribbonee/ha-led-pixel-panel#readme",
+  "documentation": "https://github.com/oddgadgets/ha-led-pixel-panel#readme",
   "integration_type": "device",
   "iot_class": "assumed_state",
-  "issue_tracker": "https://github.com/vibribbonee/ha-led-pixel-panel/issues",
+  "issue_tracker": "https://github.com/oddgadgets/ha-led-pixel-panel/issues",
   "requirements": [],
   "version": "0.8.0"
 }
