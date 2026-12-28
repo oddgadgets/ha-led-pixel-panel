@@ -1,5 +1,6 @@
 """The whole integration, with a made-up panel in place of Bluetooth."""
 import asyncio
+from datetime import timedelta
 from io import BytesIO
 from unittest.mock import Mock, patch
 
@@ -568,8 +569,13 @@ async def test_on_and_off_hours(hass, device, cover):
 
 
 async def at(hass, clock, hour, minute):
+    """The next time it's hour:minute, after the real clock and the last one: a moment already past never fires."""
     clock["now"] = dt_util.parse_time(f"{hour:02}:{minute:02}")
-    then = dt_util.now().replace(hour=hour, minute=minute, second=0, microsecond=0)
+    after = max(dt_util.now(), clock.get("fired", dt_util.now()))
+    then = after.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if then <= after:
+        then += timedelta(days=1)
+    clock["fired"] = then
     async_fire_time_changed(hass, dt_util.as_utc(then))
     await hass.async_block_till_done()
 
