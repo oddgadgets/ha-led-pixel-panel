@@ -42,7 +42,7 @@
               "idle": "When there is nothing to show"
             },
             "data_description": {
-              "follow": "Players or image entities. The first with a picture wins."
+              "follow": "Music players or pictures. The first one with a picture wins."
             }
           },
           "art": {
